@@ -13,9 +13,12 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
 endif()
 
+
 add_executable(vium
-  src/main.cpp
+  src/vium.cpp
 )
+
+target_include_directories(vium PRIVATE include)
 
 # Which C++ standard to use. PRIVATE means "only for building this target".
 # cxx_std_20 asks for C++20 or newer.
