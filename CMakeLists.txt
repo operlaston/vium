@@ -14,7 +14,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 add_executable(vium
-  main.cpp
+  src/main.cpp
 )
 
 # Which C++ standard to use. PRIVATE means "only for building this target".
