@@ -43,7 +43,7 @@ void normal_mode(char c) {
   }
   else if (c == ':') {
     editor.mode = vium::modes::COMMAND;
-    editor.btext = ":";
+    vium::push("[999E");
   }
   // so there is always a way out -- remove this later
   else if (c == 'q') {
@@ -52,37 +52,22 @@ void normal_mode(char c) {
 }
 
 void insert_mode(char c) {
-  if (c == 'c') {
-    // clear screen
-    vium::push("[2J");
-  }
-  else {
-    std::cout << c << std::flush;
-  }
+  // if (c == 'c') {
+  //   // clear screen
+  //   vium::push("[2J");
+  // }
+  // else {
+  // }
+  vium::safe_write(&c, 1);
 }
 
 void command_mode(char c) {
-  if (c == '\r') { // enter pressed
-    // TODO: execute the command
-  }
-  else {
-    editor.btext.push_back(c);
-  }
-}
-
-void update_btext() {
-  switch (editor.mode) {
-    case vium::modes::NORMAL:
-      editor.btext = "-- NORMAL --";
-      break;
-    case vium::modes::INSERT:
-      editor.btext = "-- INSERT --";
-      break;
-    case vium::modes::COMMAND:
-      // do nothing since the btext should already be set properly
-      break;
-  }
-  // TODO: write the btext (bottom text) to the bottom of the screen
+  // if (c == '\r') { // enter pressed
+  //   // TODO: execute the command
+  // }
+  // else {
+  // }
+  vium::safe_write(&c, 1);
 }
 
 int main() {
