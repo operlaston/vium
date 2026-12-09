@@ -14,23 +14,6 @@ namespace vium {
     COMMAND = 2
   };
 
-  struct state {
-    modes mode;
-    std::string btext;
-    std::string command;
-    bool should_exit;
-    int cursor_row;
-    int cursor_col;
-    state() :
-      mode{modes::NORMAL},
-      btext{},
-      should_exit{false},
-      cursor_row{},
-      cursor_col{}
-    {}
-  };
-
-
   // write to stdout with error handling
   inline void safe_write(const char* buf, size_t n) {
     size_t remaining = n;
@@ -68,4 +51,67 @@ namespace vium {
       std::exit(1);
     }
   }
+
+  // set cursor bottom left
+  inline void set_cursor_bl() {
+    vium::push("[999E");
+  }
+
+  inline void save_cursor_pos() {
+    vium::push("[s");
+  }
+
+  inline void restore_cursor_pos() {
+    vium::push("[u");
+  }
+
+  inline void clear_curr_line() {
+    vium::push("[2K");
+  }
+
+  inline void move_cursor_right(int num_spaces) {
+    vium::push("[" + std::to_string(num_spaces) + "C");
+  }
+  inline void move_cursor_left(int num_spaces) {
+    vium::push("[" + std::to_string(num_spaces) + "D");
+  }
+  inline void move_cursor_up(int num_spaces) {
+    vium::push("[" + std::to_string(num_spaces) + "A");
+  }
+  inline void move_cursor_down(int num_spaces) {
+    vium::push("[" + std::to_string(num_spaces) + "B");
+  }
+
+  struct state {
+    modes mode;
+    std::string btext;
+    std::string command;
+    bool should_exit;
+    int cursor_row;
+    int cursor_col;
+    state() :
+      mode{modes::NORMAL},
+      btext{"-- NORMAL --"},
+      should_exit{false},
+      cursor_row{},
+      cursor_col{}
+    {}
+    void transition_to_insert() {
+      mode = vium::modes::INSERT;
+      btext = "-- INSERT --"; 
+    }
+    void transition_to_normal() {
+      mode = vium::modes::NORMAL;
+      btext = "-- NORMAL --"; 
+    }
+    void transition_to_command() {
+      mode = vium::modes::COMMAND;
+      // set cursor to bottom of screen and beginning of the line
+      set_cursor_bl();
+      btext = ":";
+      command = "";
+      move_cursor_right(1);
+    }
+  };
+
 }

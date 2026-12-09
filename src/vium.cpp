@@ -38,12 +38,11 @@ void normal_mode(char c) {
     // move cursor right 1 line
     vium::push("[1C");
   }
-  else if (c == 'i') {
-    editor.mode = vium::modes::INSERT;
+  else if (c == 'i') { // transition to insert mode
+    editor.transition_to_insert();
   }
-  else if (c == ':') {
-    editor.mode = vium::modes::COMMAND;
-    vium::push("[999E");
+  else if (c == ':') { // transition to command mode
+    editor.transition_to_command();
   }
   // so there is always a way out -- remove this later
   else if (c == 'q') {
@@ -51,36 +50,38 @@ void normal_mode(char c) {
   }
 }
 
+void write_btext() {
+  vium::save_cursor_pos();
+  vium::set_cursor_bl();
+  vium::clear_curr_line();
+  vium::safe_write(editor.btext.c_str(), editor.btext.size());
+  vium::restore_cursor_pos();
+}
+
 void insert_mode(char c) {
-  // if (c == 'c') {
-  //   // clear screen
-  //   vium::push("[2J");
-  // }
-  // else {
-  // }
-  vium::safe_write(&c, 1);
+  if (c == vium::ESC) {
+    editor.transition_to_normal();
+  }
+  else {
+    vium::safe_write(&c, 1);
+  }
 }
 
 void command_mode(char c) {
-  // if (c == '\r') { // enter pressed
-  //   // TODO: execute the command
-  // }
-  // else {
-  // }
-  vium::safe_write(&c, 1);
+  if (c == vium::ESC) {
+    editor.transition_to_normal();
+  }
+  else {
+    editor.btext.push_back(c);
+    vium::move_cursor_right(1);
+  }
 }
 
 int main() {
   enable_raw_mode();
-  editor.mode = vium::modes::NORMAL;
+  write_btext();
   char c;
-  while (read(STDIN_FILENO, &c, 1) == 1 && !editor.should_exit) {
-    // esc should always reset the mode to normal
-    if (c == vium::ESC) {
-      editor.mode = vium::modes::NORMAL;
-      continue;
-    }
-
+  while (!editor.should_exit && read(STDIN_FILENO, &c, 1) == 1) {
     // consume c based on the mode
     switch (editor.mode) {
       case vium::modes::NORMAL:
@@ -95,6 +96,7 @@ int main() {
       default:
         normal_mode(c);
     }
+    write_btext();
   }
   return 0;
 }
