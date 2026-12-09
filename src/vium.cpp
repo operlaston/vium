@@ -1,8 +1,13 @@
+#include <cstdio>
 #include <cstdlib>
+#include <file_mapping.h>
 #include <termios.h>
 #include <unistd.h>
+#include <sys/mman.h>
+#include <fcntl.h>
 #include <iostream>
 #include <vium.h>
+#include <sys/stat.h>
 
 termios old_term_mode;
 vium::state editor;
@@ -77,8 +82,39 @@ void command_mode(char c) {
   }
 }
 
-int main() {
+int main(int argc, char** argv) {
+  if (argc != 2) {
+    std::cout << "Usage: vium [file]" << std::endl;
+    return 1;
+  }
   enable_raw_mode();
+
+  // open file
+  int read_fd = open(argv[1], O_RDONLY);
+
+  struct stat file_info;
+  if (fstat(read_fd, &file_info) == -1) {
+    perror("fstat");
+    std::cerr << "failed to get file information for passed in file: " << argv[1] << std::endl;
+    close(read_fd);
+    return 1;
+  }
+
+  if (!S_ISREG(file_info.st_mode)) {
+    std::cerr << "second argument must be a regular file" << std::endl;
+    close(read_fd);
+    return 1;
+  }
+
+  // if file size is > 1mb don't open it
+  if (file_info.st_size > 1'000'000) {
+    std::cerr << "file must be < 1MB" << argv[1] << std::endl;
+    close(read_fd);
+    return 1;
+  }
+
+  file_mapping file_map(NULL, file_info.st_size, PROT_READ, MAP_PRIVATE, read_fd, 0);
+
   write_btext();
   char c;
   while (!editor.should_exit && read(STDIN_FILENO, &c, 1) == 1) {
