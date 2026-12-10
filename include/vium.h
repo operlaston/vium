@@ -130,8 +130,6 @@ namespace vium {
     size_t col_start;
     size_t col_end;
 
-    size_t curr_row_abs;
-
     state() :
       mode{modes::NORMAL},
       btext{"-- NORMAL --"},
@@ -139,11 +137,10 @@ namespace vium {
       cursor_row{},
       cursor_col{},
       row_start{},
-      col_start{},
-      curr_row_abs{}
+      col_start{}
     {
       struct winsize windowsize = get_window_size();
-      row_end = windowsize.ws_row - 1;
+      row_end = windowsize.ws_row - 2;
       col_end = windowsize.ws_col - 1;
     }
     void transition_to_insert() {
@@ -165,13 +162,11 @@ namespace vium {
     void cursor_up(int num_spaces) {
       if (cursor_row > row_start) {
         cursor_row-=num_spaces;
-        curr_row_abs--;
       }
     }
     void cursor_down(int num_spaces) {
       if (cursor_row < row_end) {
         cursor_row+=num_spaces;
-        curr_row_abs++;
       }
     }
     void cursor_left(int num_spaces) {

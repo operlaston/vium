@@ -119,6 +119,7 @@ void read_in_file(const char *filename) {
 }
 
 void draw_screen() {
+  vium::clear_screen();
   // move cursor to home position
   vium::set_cursor_home();
   for (size_t i = editor.row_start; i <= editor.row_end && i < vium::state::rows.size(); i++) {
@@ -138,7 +139,6 @@ int main(int argc, char** argv) {
   }
   read_in_file(argv[1]);
   enable_raw_mode();
-  vium::clear_screen();
 
   while (!editor.should_exit) {
     draw_screen();
