@@ -67,7 +67,7 @@ namespace vium {
 
   // set cursor position
   inline void set_cursor_pos(size_t row, size_t col) {
-    vium::push("[" + std::to_string(row) + ";" + std::to_string(col) +"H");
+    vium::push("[" + std::to_string(row + 1) + ";" + std::to_string(col + 1) +"H");
   }
 
   inline void save_cursor_pos() {
@@ -102,12 +102,17 @@ namespace vium {
     vium::push("[1E");
   }
 
-  struct winsize get_window_size() {
+  inline struct winsize get_window_size() {
     struct winsize ws;
     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == -1 || ws.ws_col == 0) {
       std::cerr << "ioctl failed" << std::endl;
       std::exit(1);
     }
+    return ws;
+  }
+
+  inline void clear_screen() {
+    vium::push("[2J");
   }
 
   struct state {
@@ -170,12 +175,12 @@ namespace vium {
       }
     }
     void cursor_left(int num_spaces) {
-      if (cursor_col > row_start) {
+      if (cursor_col > col_start) {
         cursor_col-=num_spaces;
       }
     }
     void cursor_right(int num_spaces) {
-      if (cursor_col < row_end) {
+      if (cursor_col < col_end) {
         cursor_col+=num_spaces;
       }
     }

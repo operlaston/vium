@@ -138,6 +138,7 @@ int main(int argc, char** argv) {
   }
   read_in_file(argv[1]);
   enable_raw_mode();
+  vium::clear_screen();
 
   while (!editor.should_exit) {
     draw_screen();
