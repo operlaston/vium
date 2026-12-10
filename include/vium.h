@@ -2,7 +2,10 @@
 #include <cstdio>
 #include <string>
 #include <iostream>
+#include <sys/ioctl.h>
 #include <unistd.h>
+#include <vector>
+
 
 namespace vium {
   constexpr char ESC = '\x1b';
@@ -57,6 +60,16 @@ namespace vium {
     vium::push("[999E");
   }
 
+  // set cursor top left
+  inline void set_cursor_home() {
+    vium::push("[H");
+  }
+
+  // set cursor position
+  inline void set_cursor_pos(size_t row, size_t col) {
+    vium::push("[" + std::to_string(row) + ";" + std::to_string(col) +"H");
+  }
+
   inline void save_cursor_pos() {
     vium::push("[s");
   }
@@ -72,30 +85,62 @@ namespace vium {
   inline void move_cursor_right(int num_spaces) {
     vium::push("[" + std::to_string(num_spaces) + "C");
   }
+
   inline void move_cursor_left(int num_spaces) {
     vium::push("[" + std::to_string(num_spaces) + "D");
   }
+
   inline void move_cursor_up(int num_spaces) {
     vium::push("[" + std::to_string(num_spaces) + "A");
   }
+
   inline void move_cursor_down(int num_spaces) {
     vium::push("[" + std::to_string(num_spaces) + "B");
   }
 
+  inline void move_cursor_start_next() {
+    vium::push("[1E");
+  }
+
+  struct winsize get_window_size() {
+    struct winsize ws;
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == -1 || ws.ws_col == 0) {
+      std::cerr << "ioctl failed" << std::endl;
+      std::exit(1);
+    }
+  }
+
   struct state {
+    inline static std::vector<std::string> rows{};
+
     modes mode;
     std::string btext;
     std::string command;
     bool should_exit;
-    int cursor_row;
-    int cursor_col;
+    size_t cursor_row;
+    size_t cursor_col;
+
+    size_t row_start;
+    size_t row_end;
+    size_t col_start;
+    size_t col_end;
+
+    size_t curr_row_abs;
+
     state() :
       mode{modes::NORMAL},
       btext{"-- NORMAL --"},
       should_exit{false},
       cursor_row{},
-      cursor_col{}
-    {}
+      cursor_col{},
+      row_start{},
+      col_start{},
+      curr_row_abs{}
+    {
+      struct winsize windowsize = get_window_size();
+      row_end = windowsize.ws_row - 1;
+      col_end = windowsize.ws_col - 1;
+    }
     void transition_to_insert() {
       mode = vium::modes::INSERT;
       btext = "-- INSERT --"; 
@@ -111,6 +156,28 @@ namespace vium {
       btext = ":";
       command = "";
       move_cursor_right(1);
+    }
+    void cursor_up(int num_spaces) {
+      if (cursor_row > row_start) {
+        cursor_row-=num_spaces;
+        curr_row_abs--;
+      }
+    }
+    void cursor_down(int num_spaces) {
+      if (cursor_row < row_end) {
+        cursor_row+=num_spaces;
+        curr_row_abs++;
+      }
+    }
+    void cursor_left(int num_spaces) {
+      if (cursor_col > row_start) {
+        cursor_col-=num_spaces;
+      }
+    }
+    void cursor_right(int num_spaces) {
+      if (cursor_col < row_end) {
+        cursor_col+=num_spaces;
+      }
     }
   };
 

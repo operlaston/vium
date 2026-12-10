@@ -1,6 +1,7 @@
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
-#include <file_mapping.h>
+#include <fstream>
 #include <termios.h>
 #include <unistd.h>
 #include <sys/mman.h>
@@ -28,26 +29,16 @@ void enable_raw_mode() {
 
 void normal_mode(char c) {
   if (c == 'j') {
-    // move cursor down 1 line
-    vium::push("[1B");
+    editor.cursor_down(1);
   }
   else if (c == 'k') {
-    // move cursor up 1 line
-    vium::push("[1A");
+    editor.cursor_up(1);
   }
   else if (c == 'h') {
-    // move cursor left 1 line
-    vium::push("[1D");
+    editor.cursor_left(1);
   }
   else if (c == 'l') {
-    // move cursor right 1 line
-    vium::push("[1C");
-  }
-  else if (c == 'i') { // transition to insert mode
-    editor.transition_to_insert();
-  }
-  else if (c == ':') { // transition to command mode
-    editor.transition_to_command();
+    editor.cursor_right(1);
   }
   // so there is always a way out -- remove this later
   else if (c == 'q') {
@@ -55,31 +46,89 @@ void normal_mode(char c) {
   }
 }
 
-void write_btext() {
-  vium::save_cursor_pos();
-  vium::set_cursor_bl();
-  vium::clear_curr_line();
-  vium::safe_write(editor.btext.c_str(), editor.btext.size());
-  vium::restore_cursor_pos();
-}
-
 void insert_mode(char c) {
-  if (c == vium::ESC) {
-    editor.transition_to_normal();
-  }
-  else {
-    vium::safe_write(&c, 1);
-  }
+  (void)c;
 }
 
 void command_mode(char c) {
-  if (c == vium::ESC) {
-    editor.transition_to_normal();
+  (void)c;
+}
+
+void process_input() {
+  char c;
+  if (read(STDIN_FILENO, &c, 1) != 1) {
+    perror("read");
+    std::exit(1);
   }
-  else {
-    editor.btext.push_back(c);
-    vium::move_cursor_right(1);
+  switch (editor.mode) {
+    case vium::modes::NORMAL:
+      normal_mode(c);
+      break;
+    case vium::modes::INSERT:
+      insert_mode(c);
+      break;
+    case vium::modes::COMMAND:
+      command_mode(c);
+      break;
   }
+}
+
+void read_in_file(const char *filename) {
+  // open file
+  int read_fd = open(filename, O_RDONLY);
+  if (read_fd < 0) {
+    perror("fileno");
+    close(read_fd);
+    std::exit(1);
+  }
+
+  struct stat file_info;
+  if (fstat(read_fd, &file_info) == -1) {
+    perror("fstat");
+    std::cerr << "failed to get file information for passed in file: " << filename << std::endl;
+    close(read_fd);
+    std::exit(1);
+  }
+
+  if (!S_ISREG(file_info.st_mode)) {
+    std::cerr << "second argument must be a regular file" << std::endl;
+    close(read_fd);
+    std::exit(1);
+  }
+
+  // if file size is > 1mb don't read it
+  if (file_info.st_size > 1'000'000) {
+    std::cerr << "file must be < 1MB" << filename << std::endl;
+    close(read_fd);
+    std::exit(1);
+  }
+
+  close(read_fd);
+
+  std::ifstream in(filename, std::ios::binary);
+  if (!in) {
+    std::exit(1);
+  }
+  std::string line;
+  while(std::getline(in, line)) {
+    if (!line.empty() && line.back() == '\r') {
+      line.pop_back();
+    }
+    vium::state::rows.push_back(std::move(line));
+  }
+}
+
+void draw_screen() {
+  // move cursor to home position
+  vium::set_cursor_home();
+  for (size_t i = editor.row_start; i <= editor.row_end && i < vium::state::rows.size(); i++) {
+    const std::string& curr_row = vium::state::rows[i];
+    if (editor.col_start <= curr_row.size()) {
+      vium::safe_write(curr_row.data(), std::min(curr_row.size(), editor.col_end + 1) - editor.col_start);
+    }
+    vium::move_cursor_start_next();
+  }
+  vium::set_cursor_pos(editor.cursor_row, editor.cursor_col);
 }
 
 int main(int argc, char** argv) {
@@ -87,52 +136,12 @@ int main(int argc, char** argv) {
     std::cout << "Usage: vium [file]" << std::endl;
     return 1;
   }
+  read_in_file(argv[1]);
   enable_raw_mode();
 
-  // open file
-  int read_fd = open(argv[1], O_RDONLY);
-
-  struct stat file_info;
-  if (fstat(read_fd, &file_info) == -1) {
-    perror("fstat");
-    std::cerr << "failed to get file information for passed in file: " << argv[1] << std::endl;
-    close(read_fd);
-    return 1;
-  }
-
-  if (!S_ISREG(file_info.st_mode)) {
-    std::cerr << "second argument must be a regular file" << std::endl;
-    close(read_fd);
-    return 1;
-  }
-
-  // if file size is > 1mb don't open it
-  if (file_info.st_size > 1'000'000) {
-    std::cerr << "file must be < 1MB" << argv[1] << std::endl;
-    close(read_fd);
-    return 1;
-  }
-
-  file_mapping file_map(NULL, file_info.st_size, PROT_READ, MAP_PRIVATE, read_fd, 0);
-
-  write_btext();
-  char c;
-  while (!editor.should_exit && read(STDIN_FILENO, &c, 1) == 1) {
-    // consume c based on the mode
-    switch (editor.mode) {
-      case vium::modes::NORMAL:
-        normal_mode(c);
-        break;
-      case vium::modes::INSERT:
-        insert_mode(c);
-        break;
-      case vium::modes::COMMAND:
-        command_mode(c);
-        break;
-      default:
-        normal_mode(c);
-    }
-    write_btext();
+  while (!editor.should_exit) {
+    draw_screen();
+    process_input();
   }
   return 0;
 }
